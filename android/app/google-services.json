@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "459309642710",
+    "project_id": "novel-iq",
+    "storage_bucket": "novel-iq.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:459309642710:android:864dd6ec5a5aea74c9aa77",
+        "android_client_info": {
+          "package_name": "com.example.noveliq"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDQ6qqyPTTbCeyVDH_n6Gil-Mr2c5JobOw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
