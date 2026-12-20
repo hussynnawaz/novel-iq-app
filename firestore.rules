@@ -1,0 +1,102 @@
+﻿rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+    function isAdmin() {
+      return signedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // Users: users can read/create/update their own profile but cannot escalate role or change uid/email ownership.
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId)
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.role == 'user';
+      allow update: if isOwner(userId)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.role == resource.data.role; // cannot self-promote
+      allow delete: if false;
+
+      // User bookmarks (patent saves) - private to user
+      match /bookmarks/{bookmarkId} {
+        allow read, create, update, delete: if isOwner(userId);
+      }
+    }
+
+    // Projects: owner only
+    match /projects/{projectId} {
+      allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid;
+      allow read: if signedIn() && resource.data.ownerId == request.auth.uid;
+      allow update: if signedIn() && resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerId == resource.data.ownerId;
+      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+    }
+
+    // Documents metadata: owner only
+    match /documents/{docId} {
+      allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid;
+      allow read: if signedIn() && resource.data.ownerId == request.auth.uid;
+      allow update: if signedIn() && resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerId == resource.data.ownerId;
+      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+    }
+
+    // Analyses: owner can create/read; sensitive result fields should ideally be written by backend.
+    // For MVP/demo we allow owner updates only to their own doc but prevent changing ownerId.
+    match /analyses/{analysisId} {
+      allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid;
+      allow read: if signedIn() && resource.data.ownerId == request.auth.uid;
+      allow update: if signedIn() && resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerId == resource.data.ownerId;
+      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+    }
+
+    // Reports: owner read/create; updates restricted.
+    match /reports/{reportId} {
+      allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid;
+      allow read: if signedIn() && resource.data.ownerId == request.auth.uid;
+      allow update: if signedIn() && resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerId == resource.data.ownerId;
+      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+    }
+
+    // Notifications: user can read/update their own notifications
+    match /notifications/{notificationId} {
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid;
+      allow read: if signedIn() && resource.data.userId == request.auth.uid;
+      allow update: if signedIn() && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == resource.data.userId;
+      allow delete: if signedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    // Audit logs: server/admin only (no client writes in production)
+    match /auditLogs/{logId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // Institutions: read for signed-in users, write admin only
+    match /institutions/{institutionId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    // Patents cache: readable by signed-in users, writable by admin/backend only
+    match /patents/{patentId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    // Patent matches: owner read, admin/backend write
+    match /patentMatches/{matchId} {
+      allow read: if signedIn() && resource.data.ownerId == request.auth.uid;
+      allow write: if isAdmin();
+    }
+  }
+}

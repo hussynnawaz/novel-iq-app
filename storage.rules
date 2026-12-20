@@ -1,0 +1,32 @@
+﻿rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() { return request.auth != null; }
+    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+    function isAllowedDoc() {
+      return request.resource.contentType.matches('application/pdf')
+        || request.resource.contentType.matches('application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+        || request.resource.contentType.matches('application/octet-stream');
+    }
+    function underSizeLimit() { return request.resource.size < 15 * 1024 * 1024; }
+
+    // User research documents: private to owner
+    match /users/{userId}/projects/{projectId}/documents/{fileName} {
+      allow read: if isOwner(userId);
+      allow write: if isOwner(userId) && isAllowedDoc() && underSizeLimit();
+      allow delete: if isOwner(userId);
+    }
+
+    // Profile photos
+    match /users/{userId}/profile/{fileName} {
+      allow read: if isOwner(userId);
+      allow write: if isOwner(userId) && request.resource.contentType.matches('image/.*') && request.resource.size < 5 * 1024 * 1024;
+      allow delete: if isOwner(userId);
+    }
+
+    // Default deny
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
